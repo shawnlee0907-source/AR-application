@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+*/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android / IDE
+local.properties
+.idea/
+*.iml
+*.ipr
+*.iws
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Server
+server/node_modules/
+server/.env
+npm-debug.log*
+
+# OS / misc
+.DS_Store
+Thumbs.db
+*.log
