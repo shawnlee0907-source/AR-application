@@ -1,0 +1,34 @@
+[
+    {
+        "merged": "com.example.armodelplacement.app-debug-3:/layout_item_model.xml.flat",
+        "source": "com.example.armodelplacement.app-main-5:/layout/item_model.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-3:/raw_model_vertex.glsl.flat",
+        "source": "com.example.armodelplacement.app-main-5:/raw/model_vertex.glsl"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-3:/layout_activity_main.xml.flat",
+        "source": "com.example.armodelplacement.app-main-5:/layout/activity_main.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-3:/raw_model_fragment.glsl.flat",
+        "source": "com.example.armodelplacement.app-main-5:/raw/model_fragment.glsl"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-3:/layout_activity_model_catalog.xml.flat",
+        "source": "com.example.armodelplacement.app-main-5:/layout/activity_model_catalog.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-3:/raw_background_fragment.glsl.flat",
+        "source": "com.example.armodelplacement.app-main-5:/raw/background_fragment.glsl"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-3:/raw_background_vertex.glsl.flat",
+        "source": "com.example.armodelplacement.app-main-5:/raw/background_vertex.glsl"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-3:/layout_dialog_upload_model.xml.flat",
+        "source": "com.example.armodelplacement.app-main-5:/layout/dialog_upload_model.xml"
+    }
+]

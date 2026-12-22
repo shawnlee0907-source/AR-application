@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_base_url">http://192.168.1.10:3000</string>
+    <string name="app_name">AR 模型预览</string>
+    <string name="camera_permission_denied">需要相机权限才能使用 AR</string>
+    <string name="clear">清除</string>
+    <string name="install_arcore">请安装 Google Play Services for AR</string>
+    <string name="load_models_failed">加载失败：%1$s</string>
+    <string name="loading_ar_model">正在下载模型…</string>
+    <string name="loading_models">正在加载模型…</string>
+    <string name="model_catalog_title">选择模型</string>
+    <string name="model_description">模型描述（可选）</string>
+    <string name="model_load_failed">模型加载失败，已回退到占位方块</string>
+    <string name="model_name">模型名称</string>
+    <string name="model_ready">模型已就绪，点击平面放置</string>
+    <string name="model_thumbnail">模型缩略图</string>
+    <string name="models_count">共 %1$d 个模型，点选一个用于 AR</string>
+    <string name="name_required">请输入模型名称</string>
+    <string name="no_models">还没有模型，点下方按钮上传一个</string>
+    <string name="ready_to_place">点击平面放置模型，点“清除”移除全部</string>
+    <string name="refresh">刷新</string>
+    <string name="scanning">缓慢移动手机扫描平面…</string>
+    <string name="select_model">选择模型</string>
+    <string name="selected_model">当前模型：%1$s</string>
+    <string name="session_failed">AR 会话启动失败：%1$s</string>
+    <string name="unsupported_device">此设备不支持 ARCore</string>
+    <string name="update_arcore">请更新 Google Play Services for AR</string>
+    <string name="upload_failed">上传失败：%1$s</string>
+    <string name="upload_model">上传模型</string>
+    <string name="upload_success">上传成功</string>
+    <string name="uploading">正在上传…</string>
+    <style name="Theme.ARModelPlacement" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>
