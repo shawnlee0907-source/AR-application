@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { db, models, orders } from './db.js';
 import { requireMerchant } from './auth.js';
+import { pagination, isNonEmptyString, isOptionalString } from './helpers.js';
 
 export const ordersRouter = Router();
 export const cartsRouter = Router();
@@ -9,7 +10,10 @@ export const cartsRouter = Router();
 const carts = () => db.collection('carts');
 
 const ORDER_STATUSES = ['pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'];
+const PAYMENT_METHODS = ['cod', 'card'];
 const MAX_ITEMS = 100;
+const MAX_QTY = 99;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function orderNumber() {
   const d = new Date();
@@ -52,7 +56,7 @@ cartsRouter.post('/sync', async (req, res, next) => {
     }
 
     const clean = items
-      .filter((i) => ObjectId.isValid(i.modelId) && Number.isInteger(i.quantity) && i.quantity > 0)
+      .filter((i) => ObjectId.isValid(i.modelId) && Number.isInteger(i.quantity) && i.quantity > 0 && i.quantity <= MAX_QTY)
       .map((i) => ({ modelId: i.modelId, quantity: i.quantity }));
 
     const id = ObjectId.isValid(clientId) ? new ObjectId(clientId) : null;
@@ -92,8 +96,17 @@ ordersRouter.post('/', async (req, res, next) => {
   try {
     const { customer = {}, items, paymentMethod = 'cod' } = req.body || {};
 
-    if (!customer.name?.trim() || !customer.phone?.trim()) {
-      return res.status(400).json({ error: 'missing_customer_info', required: ['name', 'phone'] });
+    if (!isNonEmptyString(customer.name, 120) || !isNonEmptyString(customer.phone, 40)) {
+      return res.status(400).json({ error: 'missing_or_invalid_customer_info', required: ['name', 'phone'] });
+    }
+    if (!isOptionalString(customer.email, 200) || (customer.email && !EMAIL_RE.test(customer.email.trim()))) {
+      return res.status(400).json({ error: 'invalid_email' });
+    }
+    if (!isOptionalString(customer.address, 500)) {
+      return res.status(400).json({ error: 'invalid_address' });
+    }
+    if (!PAYMENT_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({ error: 'invalid_payment_method', allowed: PAYMENT_METHODS });
     }
     if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS) {
       return res.status(400).json({ error: 'invalid_items' });
@@ -103,7 +116,7 @@ ordersRouter.post('/', async (req, res, next) => {
     const orderItems = [];
     let total = 0;
     for (const item of items) {
-      if (!ObjectId.isValid(item.modelId) || !Number.isInteger(item.quantity) || item.quantity < 1) {
+      if (!ObjectId.isValid(item.modelId) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > MAX_QTY) {
         return res.status(400).json({ error: 'invalid_item', modelId: item.modelId });
       }
       const model = await models.findOne({ _id: new ObjectId(item.modelId) });
@@ -147,13 +160,24 @@ ordersRouter.post('/', async (req, res, next) => {
 });
 
 // GET /api/orders — merchant order list (newest first)
+// Query: ?status=<status> &page=<n> &limit=<n>
 ordersRouter.get('/', requireMerchant, async (req, res, next) => {
   try {
+    const { page, limit, skip } = pagination(req);
     const filter = req.query.status && ORDER_STATUSES.includes(req.query.status)
       ? { status: req.query.status }
       : {};
-    const docs = await orders.find(filter).sort({ createdAt: -1 }).limit(200).toArray();
-    res.json({ orders: docs.map(serializeOrder) });
+    const [docs, total] = await Promise.all([
+      orders.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+      orders.countDocuments(filter),
+    ]);
+    res.json({
+      orders: docs.map(serializeOrder),
+      total,
+      page,
+      limit,
+      pages: Math.ceil(total / limit),
+    });
   } catch (err) {
     next(err);
   }

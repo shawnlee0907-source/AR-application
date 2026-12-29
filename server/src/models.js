@@ -3,6 +3,7 @@ import multer from 'multer';
 import { ObjectId } from 'mongodb';
 import { models, putFile, getFileStream, deleteFile } from './db.js';
 import { requireMerchant, authEnabled } from './auth.js';
+import { pagination, escapeRegex, isNonEmptyString, isOptionalString, isValidPrice, isValidSizeMm } from './helpers.js';
 
 export const modelsRouter = Router();
 
@@ -44,10 +45,31 @@ function parseId(req, res) {
 }
 
 // GET /api/models — public catalog listing
+// Query: ?q=<search> &page=<n> &limit=<n>  (limit max 100, default 20)
 modelsRouter.get('/', async (req, res, next) => {
   try {
-    const docs = await models.find({}).sort({ createdAt: -1 }).toArray();
-    res.json({ models: docs.map((d) => serialize(d, req)) });
+    const { page, limit, skip } = pagination(req);
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+
+    const filter = q
+      ? { $or: [
+          { name: { $regex: escapeRegex(q), $options: 'i' } },
+          { description: { $regex: escapeRegex(q), $options: 'i' } },
+        ] }
+      : {};
+
+    const [docs, total] = await Promise.all([
+      models.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+      models.countDocuments(filter),
+    ]);
+
+    res.json({
+      models: docs.map((d) => serialize(d, req)),
+      total,
+      page,
+      limit,
+      pages: Math.ceil(total / limit),
+    });
   } catch (err) {
     next(err);
   }
@@ -119,8 +141,19 @@ modelsRouter.post(
       if (!ALLOWED_EXTENSIONS.has(format)) {
         return res.status(415).json({ error: 'unsupported_format', allowed: [...ALLOWED_EXTENSIONS] });
       }
-      if (!req.body.name?.trim()) {
-        return res.status(400).json({ error: 'missing_name' });
+      if (!isNonEmptyString(req.body.name, 120)) {
+        return res.status(400).json({ error: 'missing_or_invalid_name' });
+      }
+      if (!isOptionalString(req.body.description, 2000)) {
+        return res.status(400).json({ error: 'invalid_description' });
+      }
+      const price = req.body.price === undefined || req.body.price === '' ? null : Number(req.body.price);
+      const sizeMm = req.body.sizeMm === undefined || req.body.sizeMm === '' ? null : Number(req.body.sizeMm);
+      if (!isValidPrice(price)) {
+        return res.status(400).json({ error: 'invalid_price' });
+      }
+      if (!isValidSizeMm(sizeMm)) {
+        return res.status(400).json({ error: 'invalid_sizeMm' });
       }
 
       const thumb = req.files?.thumbnail?.[0];
@@ -136,8 +169,8 @@ modelsRouter.post(
         originalName,
         contentType: file.mimetype || 'model/gltf-binary',
         sizeBytes: file.size,
-        sizeMm: req.body.sizeMm ? Number(req.body.sizeMm) : null,
-        price: req.body.price !== undefined && req.body.price !== '' ? Number(req.body.price) : null,
+        sizeMm,
+        price,
         fileId,
         thumbnailId: thumbnailId ?? null,
         thumbnailContentType: thumb?.mimetype || null,
@@ -159,8 +192,27 @@ modelsRouter.patch('/:id', requireMerchant, async (req, res, next) => {
     if (!id) return;
 
     const updates = {};
-    for (const key of ['name', 'description', 'sizeMm', 'price']) {
-      if (req.body[key] !== undefined) updates[key] = req.body[key];
+    if (req.body.name !== undefined) {
+      if (!isNonEmptyString(req.body.name, 120)) {
+        return res.status(400).json({ error: 'invalid_name' });
+      }
+      updates.name = req.body.name.trim();
+    }
+    if (req.body.description !== undefined) {
+      if (!isOptionalString(req.body.description, 2000)) {
+        return res.status(400).json({ error: 'invalid_description' });
+      }
+      updates.description = req.body.description.trim();
+    }
+    if (req.body.price !== undefined) {
+      const price = req.body.price === null ? null : Number(req.body.price);
+      if (!isValidPrice(price)) return res.status(400).json({ error: 'invalid_price' });
+      updates.price = price;
+    }
+    if (req.body.sizeMm !== undefined) {
+      const sizeMm = req.body.sizeMm === null ? null : Number(req.body.sizeMm);
+      if (!isValidSizeMm(sizeMm)) return res.status(400).json({ error: 'invalid_sizeMm' });
+      updates.sizeMm = sizeMm;
     }
     if (!Object.keys(updates).length) {
       return res.status(400).json({ error: 'nothing_to_update' });
