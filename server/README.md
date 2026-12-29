@@ -1,47 +1,93 @@
-# AR Model Catalog API
+# AR Model Server
 
-Small Express API that stores 3D model files in MongoDB GridFS and returns their metadata
-so an Android AR app can list, preview and download models.
+Backend API for the AR model placement app (Chapter 3): product & 3D asset
+catalog, order & checkout processing, cart sync, and merchant auth.
 
-## Running
+## Stack
+
+- **Node.js + Express.js** — REST API
+- **MongoDB** — `models` (catalog metadata), `orders`, `carts` collections;
+  **GridFS** (`model_files` bucket) stores 3D binaries and thumbnails
+- **JWT** — Merchant Auth Middleware for catalog/order mutations
+
+## Setup
 
 ```bash
-cd server
 npm install
-cp .env.example .env      # edit MONGODB_URI / PUBLIC_BASE_URL
+cp .env.example .env
+# edit .env: MONGODB_URI (local mongod or Atlas), PUBLIC_BASE_URL = http://<LAN-IP>:3000
 npm start
 ```
 
-`MONGODB_URI` defaults to `mongodb://127.0.0.1:27017` and the database to `ar_model_catalog`.
-No schema setup is required; the database and collections are created on first use.
+Health check: `GET /api/health`
 
-Set `PUBLIC_BASE_URL` to `http://<your-computer-LAN-IP>:3000` when testing on a phone.
-`localhost` will not work from the phone — the app builds file URLs from this value.
-The API must allow port 3000 through the Windows firewall.
+### Merchant auth
+
+Set `MERCHANT_PASSWORD` (and optionally `MERCHANT_USERNAME`, `JWT_SECRET`) in
+`.env`. Then:
+
+```bash
+curl -X POST /api/auth/login -H 'Content-Type: application/json' \
+  -d '{"username":"merchant","password":"<your-password>"}'
+# -> { "token": "..." }
+```
+
+Send `Authorization: Bearer <token>` on `POST/PATCH/DELETE /api/models` and
+`GET/PATCH /api/orders`. Leave `MERCHANT_PASSWORD` empty to disable auth
+(local development only).
 
 ## Endpoints
 
-| Method | Path | Description |
-| --- | --- | --- |
-| GET | `/api/health` | Liveness check |
-| GET | `/api/models` | List all models (newest first) |
-| GET | `/api/models/:id` | Get one model's metadata |
-| GET | `/api/models/:id/file` | Download the GLB/GLTF/OBJ file (supports Range) |
-| GET | `/api/models/:id/thumbnail` | Download the thumbnail image |
-| POST | `/api/models` | Upload a model (multipart, see below) |
-| DELETE | `/api/models/:id` | Delete model, file and thumbnail |
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/api/health` | — | Health check |
+| POST | `/api/auth/login` | — | Merchant login -> JWT |
+| GET | `/api/models` | — | List catalog (metadata) |
+| GET | `/api/models/:id` | — | Model metadata |
+| GET | `/api/models/:id/file` | — | Stream 3D asset (GridFS) |
+| GET | `/api/models/:id/thumbnail` | — | Stream thumbnail |
+| POST | `/api/models` | merchant | Multipart upload: `file`, `thumbnail?`, `name`, `description`, `format`, `price`, `sizeMm` |
+| PATCH | `/api/models/:id` | merchant | Update metadata |
+| DELETE | `/api/models/:id` | merchant | Delete model + files |
+| POST | `/api/cart/sync` | — | Cart sync: `{ clientId, items: [{modelId, quantity}] }` |
+| GET | `/api/cart/:clientId` | — | Fetch synced cart |
+| POST | `/api/orders` | — | Checkout: `{ customer: {name, phone, email?, address?}, items: [{modelId, quantity}], paymentMethod? }` |
+| GET | `/api/orders` | merchant | List orders (`?status=pending`) |
+| GET | `/api/orders/:id` | — | Order status lookup |
+| PATCH | `/api/orders/:id` | merchant | Update status: `pending, paid, processing, shipped, delivered, cancelled` |
 
-`POST /api/models` accepts multipart fields:
+Model response shape (what the Android app consumes):
 
-- `model` (required) — `.glb`, `.gltf` or `.obj` file
-- `name` (required) — display name
-- `description` (optional)
-- `thumbnail` (optional) — PNG/JPEG/WebP image
+```json
+{
+  "id": "...",
+  "name": "Office chair",
+  "description": "...",
+  "format": "glb",
+  "sizeBytes": 12345,
+  "sizeMm": null,
+  "price": null,
+  "fileUrl": "http://<host>/api/models/<id>/file",
+  "thumbnailUrl": "http://<host>/api/models/<id>/thumbnail",
+  "createdAt": "..."
+}
+```
 
-Helper scripts (Node 18+ built-ins only, no extra dependencies):
+Order totals are computed server-side from `price` in the catalog, so the
+client cannot tamper with amounts.
 
-- `node make-sample.mjs` — generates `samples/cube.glb`, a 20 cm test cube.
-- `node seed.mjs <file.glb> [name] [base url]` — uploads a local file to the catalog.
+## Seeding
 
-This API has no authentication. It is intended for a local/dev environment; add auth before
-exposing it to the internet.
+```bash
+node make-sample.mjs                  # writes samples/cube.glb (1m cube)
+node seed.mjs samples/cube.glb "Test cube" http://127.0.0.1:3000
+```
+
+With auth enabled, set `MERCHANT_USERNAME` / `MERCHANT_PASSWORD` env vars so
+`seed.mjs` can log in first.
+
+## Notes
+
+- Accepted model formats: `.glb`, `.gltf`, `.obj` (max 100 MB).
+- `PUBLIC_BASE_URL` must be reachable from the phone — use the LAN IP, not
+  `localhost`.

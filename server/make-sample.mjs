@@ -1,82 +1,100 @@
-// Generates a tiny 20cm cube GLB for testing the catalog + AR flow.
-// Usage: node make-sample.mjs [output path]
-import { writeFile, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+#!/usr/bin/env node
+// Generate a minimal valid 1m cube as samples/cube.glb (glTF 2.0 binary).
+// Usage: node make-sample.mjs [output.glb]
 
-const output = process.argv[2] || fileURLToPath(new URL('./samples/cube.glb', import.meta.url));
-const s = 0.1;
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 
-const faces = [
-  { n: [0, 0, 1], v: [[-s, -s, s], [s, -s, s], [s, s, s], [-s, -s, s], [s, s, s], [-s, s, s]] },
-  { n: [0, 0, -1], v: [[s, -s, -s], [-s, -s, -s], [-s, s, -s], [s, -s, -s], [-s, s, -s], [s, s, -s]] },
-  { n: [1, 0, 0], v: [[s, -s, s], [s, -s, -s], [s, s, -s], [s, -s, s], [s, s, -s], [s, s, s]] },
-  { n: [-1, 0, 0], v: [[-s, -s, -s], [-s, -s, s], [-s, s, s], [-s, -s, -s], [-s, s, s], [-s, s, -s]] },
-  { n: [0, 1, 0], v: [[-s, s, s], [s, s, s], [s, s, -s], [-s, s, s], [s, s, -s], [-s, s, -s]] },
-  { n: [0, -1, 0], v: [[-s, -s, -s], [s, -s, -s], [s, -s, s], [-s, -s, -s], [s, -s, s], [-s, -s, s]] }
+const out = path.resolve(process.argv[2] || 'samples/cube.glb');
+const H = 0.5; // half-size -> 1m cube
+
+// 6 faces x 4 vertices, outward-facing CCW winding
+const FACES = [
+  { n: [0, 0, 1], v: [[-H, -H, H], [H, -H, H], [H, H, H], [-H, H, H]] },   // +Z
+  { n: [0, 0, -1], v: [[-H, -H, -H], [-H, H, -H], [H, H, -H], [H, -H, -H]] }, // -Z
+  { n: [1, 0, 0], v: [[H, -H, H], [H, -H, -H], [H, H, -H], [H, H, H]] },   // +X
+  { n: [-1, 0, 0], v: [[-H, -H, -H], [-H, -H, H], [-H, H, H], [-H, H, -H]] }, // -X
+  { n: [0, 1, 0], v: [[-H, H, H], [H, H, H], [H, H, -H], [-H, H, -H]] },   // +Y
+  { n: [0, -1, 0], v: [[-H, -H, -H], [H, -H, -H], [H, -H, H], [-H, -H, H]] }, // -Y
 ];
 
 const positions = [];
 const normals = [];
 const indices = [];
-for (let f = 0; f < faces.length; f++) {
-  for (const v of faces[f].v) positions.push(...v);
-  for (let i = 0; i < 6; i++) normals.push(...faces[f].n);
-  for (let i = 0; i < 6; i++) indices.push(f * 6 + i);
+for (const face of FACES) {
+  const base = positions.length / 3;
+  for (const v of face.v) {
+    positions.push(...v);
+    normals.push(...face.n);
+  }
+  indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
-const positionBytes = Buffer.alloc(positions.length * 4);
-positions.forEach((value, i) => positionBytes.writeFloatLE(value, i * 4));
-const normalBytes = Buffer.alloc(normals.length * 4);
-normals.forEach((value, i) => normalBytes.writeFloatLE(value, i * 4));
-const indexBytes = Buffer.alloc(indices.length * 2);
-indices.forEach((value, i) => indexBytes.writeUInt16LE(value, i * 2));
+const posBytes = Buffer.alloc(positions.length * 4);
+positions.forEach((f, i) => posBytes.writeFloatLE(f, i * 4));
+const nrmBytes = Buffer.alloc(normals.length * 4);
+normals.forEach((f, i) => nrmBytes.writeFloatLE(f, i * 4));
+const idxBytes = Buffer.alloc(indices.length * 2);
+indices.forEach((i, j) => idxBytes.writeUInt16LE(i, j * 2));
 
-const pad4 = (buffer, byte) => {
-  const remainder = buffer.length % 4;
-  return remainder === 0 ? buffer : Buffer.concat([buffer, Buffer.alloc(4 - remainder, byte)]);
-};
+const bin = Buffer.concat([posBytes, nrmBytes, idxBytes]);
+const posOffset = 0;
+const nrmOffset = posBytes.length;
+const idxOffset = posBytes.length + nrmBytes.length;
 
-const bin = Buffer.concat([positionBytes, normalBytes, pad4(indexBytes, 0)]);
-const positionLength = positionBytes.length;
-const normalLength = normalBytes.length;
-
-const json = {
-  asset: { version: '2.0', generator: 'ARModelPlacement make-sample.mjs' },
+const gltf = {
+  asset: { version: '2.0', generator: 'make-sample.mjs' },
   scene: 0,
   scenes: [{ nodes: [0] }],
-  nodes: [{ mesh: 0 }],
+  nodes: [{ mesh: 0, name: 'Cube' }],
   meshes: [{
-    primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }]
+    name: 'Cube',
+    primitives: [{
+      attributes: { POSITION: 0, NORMAL: 1 },
+      indices: 2,
+      material: 0,
+    }],
   }],
-  materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.25, 0.65, 0.95, 1] } }],
+  materials: [{
+    name: 'SampleRed',
+    pbrMetallicRoughness: {
+      baseColorFactor: [0.8, 0.25, 0.25, 1.0],
+      metallicFactor: 0.0,
+      roughnessFactor: 0.8,
+    },
+  }],
+  buffers: [{ byteLength: bin.length }],
   bufferViews: [
-    { buffer: 0, byteOffset: 0, byteLength: positionLength },
-    { buffer: 0, byteOffset: positionLength, byteLength: normalLength },
-    { buffer: 0, byteOffset: positionLength + normalLength, byteLength: indexBytes.length }
+    { buffer: 0, byteOffset: posOffset, byteLength: posBytes.length, target: 34962 },
+    { buffer: 0, byteOffset: nrmOffset, byteLength: nrmBytes.length, target: 34962 },
+    { buffer: 0, byteOffset: idxOffset, byteLength: idxBytes.length, target: 34963 },
   ],
   accessors: [
-    { bufferView: 0, componentType: 5126, count: positions.length / 3, type: 'VEC3', min: [-s, -s, -s], max: [s, s, s] },
+    { bufferView: 0, componentType: 5126, count: positions.length / 3, type: 'VEC3', min: [-H, -H, -H], max: [H, H, H] },
     { bufferView: 1, componentType: 5126, count: normals.length / 3, type: 'VEC3' },
-    { bufferView: 2, componentType: 5123, count: indices.length, type: 'SCALAR' }
+    { bufferView: 2, componentType: 5123, count: indices.length, type: 'SCALAR' },
   ],
-  buffers: [{ byteLength: bin.length }]
 };
 
-const jsonBytes = pad4(Buffer.from(JSON.stringify(json), 'utf8'), 0x20);
-const header = Buffer.alloc(12);
-header.writeUInt32LE(0x46546C67, 0);
-header.writeUInt32LE(2, 4);
-header.writeUInt32LE(12 + 8 + jsonBytes.length + 8 + bin.length, 8);
+let json = Buffer.from(JSON.stringify(gltf), 'utf8');
+const jsonPad = (4 - (json.length % 4)) % 4;
+if (jsonPad) json = Buffer.concat([json, Buffer.alloc(jsonPad, 0x20)]);
+const binPad = (4 - (bin.length % 4)) % 4;
+const binPadded = binPad ? Buffer.concat([bin, Buffer.alloc(binPad)]) : bin;
 
-const jsonHeader = Buffer.alloc(8);
-jsonHeader.writeUInt32LE(jsonBytes.length, 0);
-jsonHeader.writeUInt32LE(0x4E4F534A, 4);
+const total = 12 + 8 + json.length + 8 + binPadded.length;
+const glb = Buffer.alloc(total);
+let o = 0;
+glb.writeUInt32LE(0x46546c67, o); o += 4; // 'glTF'
+glb.writeUInt32LE(2, o); o += 4;
+glb.writeUInt32LE(total, o); o += 4;
+glb.writeUInt32LE(json.length, o); o += 4;
+glb.writeUInt32LE(0x4e4f534a, o); o += 4; // 'JSON'
+json.copy(glb, o); o += json.length;
+glb.writeUInt32LE(binPadded.length, o); o += 4;
+glb.writeUInt32LE(0x004e4942, o); o += 4; // 'BIN'
+binPadded.copy(glb, o);
 
-const binHeader = Buffer.alloc(8);
-binHeader.writeUInt32LE(bin.length, 0);
-binHeader.writeUInt32LE(0x004E4942, 4);
-
-await mkdir(dirname(output), { recursive: true });
-await writeFile(output, Buffer.concat([header, jsonHeader, jsonBytes, binHeader, bin]));
-console.log(`Wrote ${output} (${header.readUInt32LE(8)} bytes)`);
+await mkdir(path.dirname(out), { recursive: true });
+await writeFile(out, glb);
+console.log(`Wrote ${out} (${glb.length} bytes)`);

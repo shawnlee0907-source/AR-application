@@ -1,28 +1,52 @@
-// Upload a local model to the catalog. Uses only Node built-ins (Node 18+).
-// Usage: node seed.mjs <path/to/model.glb> [display name] [api base url]
+#!/usr/bin/env node
+// Upload a local .glb/.gltf/.obj file to the catalog API.
+// Usage: node seed.mjs <file> "<name>" [baseUrl] [description]
+// Auth: set MERCHANT_USERNAME / MERCHANT_PASSWORD env vars when the API has auth enabled.
+
 import { readFile } from 'node:fs/promises';
-import { basename, extname } from 'node:path';
+import path from 'node:path';
 
-const [filePath, displayName, baseUrl = 'http://127.0.0.1:3000'] = process.argv.slice(2);
-
-if (!filePath) {
-  console.error('Usage: node seed.mjs <path/to/model.glb> [display name] [api base url]');
+const [fileArg, name, baseUrl = 'http://127.0.0.1:3000', description = ''] = process.argv.slice(2);
+if (!fileArg || !name) {
+  console.error('Usage: node seed.mjs <file> "<name>" [baseUrl] [description]');
   process.exit(1);
 }
 
-const bytes = await readFile(filePath);
-const fileName = basename(filePath);
+const filePath = path.resolve(fileArg);
+const buffer = await readFile(filePath);
+const ext = path.extname(filePath).slice(1).toLowerCase();
+
+let token = null;
+const { MERCHANT_USERNAME, MERCHANT_PASSWORD } = process.env;
+if (MERCHANT_USERNAME && MERCHANT_PASSWORD) {
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: MERCHANT_USERNAME, password: MERCHANT_PASSWORD }),
+  });
+  if (!login.ok) {
+    console.error(`Login failed: ${login.status} ${await login.text()}`);
+    process.exit(1);
+  }
+  token = (await login.json()).token;
+}
+
 const form = new FormData();
-form.append('name', displayName || basename(filePath, extname(filePath)));
-form.append('description', 'Uploaded via seed.mjs');
-form.append('model', new Blob([bytes], { type: 'application/octet-stream' }), fileName);
+form.append('file', new Blob([buffer]), path.basename(filePath));
+form.append('name', name);
+form.append('description', description);
+form.append('format', ext);
 
-const response = await fetch(`${baseUrl}/api/models`, { method: 'POST', body: form });
-const body = await response.text();
+const res = await fetch(`${baseUrl}/api/models`, {
+  method: 'POST',
+  headers: token ? { Authorization: `Bearer ${token}` } : {},
+  body: form,
+});
 
-if (!response.ok) {
-  console.error(`Upload failed (${response.status}): ${body}`);
+const body = await res.json().catch(() => ({}));
+if (!res.ok) {
+  console.error(`Upload failed: ${res.status}`, body);
   process.exit(1);
 }
-
-console.log(`Uploaded: ${body}`);
+console.log(`Uploaded "${body.name}" -> ${body.id}`);
+console.log(`file: ${body.fileUrl}`);
