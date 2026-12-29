@@ -1,39 +1,58 @@
-const { MongoClient, GridFSBucket } = require('mongodb');
+import 'dotenv/config';
+import { MongoClient, GridFSBucket } from 'mongodb';
 
 const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017';
-const dbName = process.env.MONGODB_DB || 'ar_model_catalog';
+const dbName = process.env.MONGODB_DB || 'ar_catalog';
 
-let client;
-let db;
-let bucket;
-let models;
+export const client = new MongoClient(uri, {
+  serverSelectionTimeoutMS: 5000,
+});
 
-async function connect() {
-  if (db) return { db, bucket, models };
+export let db;
+export let models;   // product metadata collection
+export let orders;   // order & checkout collection
+export let bucket;   // GridFS bucket for 3D assets + thumbnails
 
-  client = new MongoClient(uri);
+export async function connectDb() {
   await client.connect();
-
   db = client.db(dbName);
-  bucket = new GridFSBucket(db, { bucketName: 'model_files' });
   models = db.collection('models');
+  orders = db.collection('orders');
+  bucket = new GridFSBucket(db, { bucketName: 'model_files' });
 
   await models.createIndex({ createdAt: -1 });
+  await orders.createIndex({ createdAt: -1 });
+  await orders.createIndex({ orderNumber: 1 }, { unique: true });
 
-  return { db, bucket, models };
+  console.log(`MongoDB connected: ${uri} / ${dbName}`);
 }
 
-function getStore() {
-  if (!db) throw new Error('Database is not connected');
-  return { db, bucket, models };
+export async function closeDb() {
+  await client.close();
 }
 
-async function close() {
-  if (client) await client.close();
-  client = undefined;
-  db = undefined;
-  bucket = undefined;
-  models = undefined;
+/** Store a buffer in GridFS, return the file ObjectId. */
+export function putFile(buffer, filename, contentType) {
+  return new Promise((resolve, reject) => {
+    const upload = bucket.openUploadStream(filename, {
+      contentType,
+      metadata: { filename },
+    });
+    upload.on('error', reject);
+    upload.on('finish', () => resolve(upload.id));
+    upload.end(buffer);
+  });
 }
 
-module.exports = { connect, close, getStore };
+/** Open a GridFS file as a readable stream. */
+export function getFileStream(fileId) {
+  return bucket.openDownloadStream(fileId);
+}
+
+export async function deleteFile(fileId) {
+  try {
+    await bucket.delete(fileId);
+  } catch {
+    // file already gone; ignore
+  }
+}
