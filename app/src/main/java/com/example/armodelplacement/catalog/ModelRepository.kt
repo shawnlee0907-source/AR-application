@@ -1,119 +1,146 @@
 package com.example.armodelplacement.catalog
 
-import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
-import android.provider.OpenableColumns
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
-import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
-import java.util.concurrent.Executors
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
 
-/** Talks to the catalog REST API. All callbacks are delivered on the main thread. */
-class ModelRepository(private val baseUrl: String) {
-    private val client = OkHttpClient()
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val executor = Executors.newCachedThreadPool()
+/** HTTP client for the Express backend (catalog + 3D asset endpoints). */
+class ModelRepository(private val context: Context) {
 
-    fun listModels(onResult: (Result<List<ArModel>>) -> Unit) {
-        val request = Request.Builder().url("$baseUrl/api/models").get().build()
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) = deliver(onResult, Result.failure(e))
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS) // model downloads can be large
+        .build()
 
-            override fun onResponse(call: Call, response: Response) {
-                response.use {
-                    if (!it.isSuccessful) {
-                        deliver(onResult, Result.failure(IOException("HTTP ${it.code}")))
-                        return
-                    }
-                    val body = it.body?.string().orEmpty()
-                    val array = JSONArray(body)
-                    val models = (0 until array.length()).map { i -> ArModel.fromJson(array.getJSONObject(i)) }
-                    deliver(onResult, Result.success(models))
-                }
-            }
-        })
+    private fun baseUrl() = context.getString(com.example.armodelplacement.R.string.api_base_url)
+        .trimEnd('/')
+
+    data class Page(
+        val models: List<ArModel>,
+        val total: Int,
+        val page: Int,
+        val pages: Int,
+    )
+
+    /** GET /api/models?q=&page=&limit= */
+    fun listModels(query: String = "", page: Int = 1, limit: Int = 20): Page {
+        val url = buildString {
+            append(baseUrl()).append("/api/models?page=").append(page).append("&limit=").append(limit)
+            if (query.isNotBlank()) append("&q=").append(java.net.URLEncoder.encode(query, "UTF-8"))
+        }
+        val request = Request.Builder().url(url).get().build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) throw Exception("listModels failed: HTTP ${resp.code}")
+            val json = JSONObject(resp.body!!.string())
+            val arr = json.getJSONArray("models")
+            val models = (0 until arr.length()).map { ArModel.fromJson(arr.getJSONObject(it)) }
+            return Page(
+                models = models,
+                total = json.optInt("total"),
+                page = json.optInt("page", page),
+                pages = json.optInt("pages", 1),
+            )
+        }
     }
 
+    /**
+     * POST /api/models (multipart). fileUri is required; thumbUri optional.
+     * Extra fields: name, description, price, sizeMm.
+     */
     fun uploadModel(
-        resolver: ContentResolver,
-        modelUri: Uri,
+        fileUri: Uri,
+        thumbUri: Uri?,
         name: String,
         description: String,
-        thumbnailUri: Uri?,
-        onResult: (Result<ArModel>) -> Unit
-    ) {
-        executor.execute {
-            try {
-                val modelBytes = resolver.openInputStream(modelUri)?.use { it.readBytes() }
-                    ?: throw IOException("Cannot read the selected model file")
-                val modelName = displayName(resolver, modelUri) ?: "model.glb"
-                val mediaType = resolver.getType(modelUri)?.toMediaTypeOrNull()
-                    ?: "application/octet-stream".toMediaTypeOrNull()
+        price: String?,
+        sizeMm: String?,
+    ): ArModel {
+        val resolver = context.contentResolver
 
-                val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
-                    .addFormDataPart("name", name)
-                    .addFormDataPart("description", description)
-                    .addFormDataPart("model", modelName, modelBytes.toRequestBody(mediaType))
+        fun uriSize(uri: Uri): Long {
+            return context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                val idx = c.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                if (idx >= 0 && c.moveToFirst()) c.getLong(idx) else -1L
+            } ?: -1L
+        }
 
-                if (thumbnailUri != null) {
-                    val thumbBytes = resolver.openInputStream(thumbnailUri)?.use { it.readBytes() }
-                    val thumbName = displayName(resolver, thumbnailUri) ?: "thumbnail.jpg"
-                    val thumbType = resolver.getType(thumbnailUri)?.toMediaTypeOrNull()
-                        ?: "image/jpeg".toMediaTypeOrNull()
-                    if (thumbBytes != null && thumbType != null) {
-                        builder.addFormDataPart("thumbnail", thumbName, thumbBytes.toRequestBody(thumbType))
+        fun streamBody(uri: Uri, mime: String, size: Long) = object : RequestBody() {
+            override fun contentType() = mime.toMediaTypeOrNull()
+            override fun contentLength() = size
+            override fun writeTo(sink: okio.BufferedSink) {
+                resolver.openInputStream(uri)?.use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        sink.write(buf, 0, n)
                     }
-                }
-
-                val request = Request.Builder()
-                    .url("$baseUrl/api/models")
-                    .post(builder.build())
-                    .build()
-
-                client.newCall(request).enqueue(object : Callback {
-                    override fun onFailure(call: Call, e: IOException) = deliver(onResult, Result.failure(e))
-
-                    override fun onResponse(call: Call, response: Response) {
-                        response.use {
-                            val body = it.body?.string().orEmpty()
-                            if (!it.isSuccessful) {
-                                val message = runCatching {
-                                    JSONObject(body).optString("error")
-                                }.getOrDefault("HTTP ${it.code}")
-                                deliver(onResult, Result.failure(IOException(message.ifBlank { "HTTP ${it.code}" })))
-                                return
-                            }
-                            deliver(onResult, Result.success(ArModel.fromJson(JSONObject(body))))
-                        }
-                    }
-                })
-            } catch (e: Exception) {
-                deliver(onResult, Result.failure(e))
+                } ?: throw java.io.IOException("cannot open $uri")
             }
+        }
+
+        val builder = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addPart(MultipartBody.Part.createFormData(
+                "file",
+                displayName(fileUri) ?: "model.glb",
+                streamBody(fileUri, resolver.getType(fileUri) ?: "application/octet-stream", uriSize(fileUri)),
+            ))
+        if (thumbUri != null) {
+            builder.addPart(MultipartBody.Part.createFormData(
+                "thumbnail",
+                displayName(thumbUri) ?: "thumb.jpg",
+                streamBody(thumbUri, resolver.getType(thumbUri) ?: "image/jpeg", uriSize(thumbUri)),
+            ))
+        }
+        builder
+            .addFormDataPart("name", name)
+            .addFormDataPart("description", description)
+        if (!price.isNullOrBlank()) builder.addFormDataPart("price", price)
+        if (!sizeMm.isNullOrBlank()) builder.addFormDataPart("sizeMm", sizeMm)
+        builder.addFormDataPart("format", fileUri.lastPathSegment?.substringAfterLast('.', "glb") ?: "glb")
+
+        val request = Request.Builder()
+            .url("${baseUrl()}/api/models")
+            .post(builder.build())
+            .build()
+        client.newCall(request).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) throw Exception("upload failed: HTTP ${resp.code} $text")
+            return ArModel.fromJson(JSONObject(text))
         }
     }
 
-    private fun displayName(resolver: ContentResolver, uri: Uri): String? {
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) return cursor.getString(index)
+    /** Download the GLB for a model into the app cache; returns the local file. */
+    fun downloadModel(model: ArModel): File {
+        val dir = File(context.cacheDir, "models").apply { mkdirs() }
+        val out = File(dir, "${model.id}.${model.format.ifBlank { "glb" }}")
+        if (out.exists() && out.length() > 0) return out
+
+        val request = Request.Builder().url(model.fileUrl).get().build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) throw Exception("download failed: HTTP ${resp.code}")
+            resp.body!!.byteStream().use { input ->
+                FileOutputStream(out).use { output -> input.copyTo(output) }
             }
         }
-        return uri.lastPathSegment
+        return out
     }
 
-    private fun <T> deliver(onResult: (Result<T>) -> Unit, result: Result<T>) {
-        mainHandler.post { onResult(result) }
+    private fun displayName(uri: Uri): String? {
+        return context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && c.moveToFirst()) c.getString(idx) else null
+        } ?: uri.lastPathSegment
     }
 }

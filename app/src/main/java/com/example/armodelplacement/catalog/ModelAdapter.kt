@@ -7,43 +7,50 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
-import com.example.armodelplacement.R
 
-class ModelAdapter(private val onClick: (ArModel) -> Unit) : RecyclerView.Adapter<ModelAdapter.ViewHolder>() {
+class ModelAdapter(
+    private val items: MutableList<ArModel>,
+    private val onClick: (ArModel) -> Unit,
+) : RecyclerView.Adapter<ModelAdapter.ViewHolder>() {
 
-    private val items = mutableListOf<ArModel>()
-
-    fun submitList(models: List<ArModel>) {
-        items.clear()
-        items.addAll(models)
-        notifyDataSetChanged()
+    class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val thumbnail: ImageView = view.findViewById(com.example.armodelplacement.R.id.thumbnail)
+        val name: TextView = view.findViewById(com.example.armodelplacement.R.id.name)
+        val description: TextView = view.findViewById(com.example.armodelplacement.R.id.description)
+        val meta: TextView = view.findViewById(com.example.armodelplacement.R.id.meta)
+        val price: TextView = view.findViewById(com.example.armodelplacement.R.id.price)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_model, parent, false)
+        val view = LayoutInflater.from(parent.context)
+            .inflate(com.example.armodelplacement.R.layout.item_model, parent, false)
         return ViewHolder(view)
     }
 
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) = holder.bind(items[position])
-
-    override fun getItemCount(): Int = items.size
-
-    inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        private val thumbnail: ImageView = view.findViewById(R.id.model_thumbnail)
-        private val name: TextView = view.findViewById(R.id.model_name)
-        private val description: TextView = view.findViewById(R.id.model_description)
-
-        fun bind(model: ArModel) {
-            name.text = model.name
-            description.text = model.description.ifBlank { model.fileName }
-            if (model.thumbnailUrl != null) {
-                thumbnail.load(model.thumbnailUrl) {
-                    error(android.R.drawable.ic_menu_gallery)
-                }
-            } else {
-                thumbnail.setImageResource(android.R.drawable.ic_menu_gallery)
-            }
-            itemView.setOnClickListener { onClick(model) }
+    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val model = items[position]
+        holder.name.text = model.name
+        holder.description.text = model.description
+        holder.meta.text = buildString {
+            append(model.format.uppercase())
+            append(" · ")
+            append("%.1f KB".format(model.sizeBytes / 1024.0))
+            model.sizeMm?.let { append(" · $it mm") }
         }
+        holder.price.text = model.price?.let { "$%.2f".format(it) } ?: ""
+        if (model.thumbnailUrl != null) {
+            holder.thumbnail.load(model.thumbnailUrl)
+        } else {
+            holder.thumbnail.setImageResource(android.R.color.darker_gray)
+        }
+        holder.itemView.setOnClickListener { onClick(model) }
+    }
+
+    override fun getItemCount() = items.size
+
+    fun setItems(newItems: List<ArModel>) {
+        items.clear()
+        items.addAll(newItems)
+        notifyDataSetChanged()
     }
 }

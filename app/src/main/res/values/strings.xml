@@ -1,33 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AR 模型预览</string>
-    <string name="scanning">缓慢移动手机扫描平面…</string>
-    <string name="ready_to_place">点击平面放置模型，点“清除”移除全部</string>
-    <string name="clear">清除</string>
-    <string name="camera_permission_denied">需要相机权限才能使用 AR</string>
-    <string name="install_arcore">请安装 Google Play Services for AR</string>
-    <string name="update_arcore">请更新 Google Play Services for AR</string>
-    <string name="unsupported_device">此设备不支持 ARCore</string>
-    <string name="session_failed">AR 会话启动失败：%1$s</string>
-
-    <!-- Change this to http://YOUR_COMPUTER_LAN_IP:3000 when testing on a phone. -->
-    <string name="api_base_url">http://192.168.1.10:3000</string>
-    <string name="select_model">选择模型</string>
-    <string name="selected_model">当前模型：%1$s</string>
-    <string name="model_catalog_title">选择模型</string>
-    <string name="refresh">刷新</string>
-    <string name="upload_model">上传模型</string>
-    <string name="model_thumbnail">模型缩略图</string>
-    <string name="model_name">模型名称</string>
-    <string name="model_description">模型描述（可选）</string>
-    <string name="loading_models">正在加载模型…</string>
-    <string name="no_models">还没有模型，点下方按钮上传一个</string>
-    <string name="models_count">共 %1$d 个模型，点选一个用于 AR</string>
-    <string name="load_models_failed">加载失败：%1$s</string>
-    <string name="uploading">正在上传…</string>
-    <string name="upload_success">上传成功</string>
-    <string name="upload_failed">上传失败：%1$s</string>
-    <string name="name_required">请输入模型名称</string>
-    <string name="loading_ar_model">正在下载模型…</string>
-    <string name="model_ready">模型已就绪，点击平面放置</string>
-    <string name="model_load_failed">模型加载失败，已回退到占位方块</string>
+    <string name="app_name">AR Model Placement</string>
+    <!-- Backend API base URL. Use 10.0.2.2 for the emulator, or your PC's LAN IP for a device. -->
+    <string name="api_base_url" translatable="false">http://10.0.2.2:3000</string>
+    <string name="hint_scan_plane">Scan a floor plane, then tap to place the model</string>
+    <string name="hint_placing">Drag to rotate · Tap screen for another placement</string>
+    <string name="catalog">Catalog</string>
+    <string name="cart">Cart</string>
+    <string name="add_to_cart">Add to Cart</string>
+    <string name="done">Done</string>
+    <string name="search_hint">Search models…</string>
+    <string name="upload_model">Upload Model</string>
+    <string name="choose_model_file">Choose model file</string>
+    <string name="choose_thumbnail">Choose thumbnail (optional)</string>
+    <string name="name_hint">Name</string>
+    <string name="description_hint">Description</string>
+    <string name="price_hint">Price (USD)</string>
+    <string name="size_hint">Physical size (mm)</string>
+    <string name="upload">Upload</string>
+    <string name="cancel">Cancel</string>
+    <string name="checkout">Checkout</string>
+    <string name="clear_cart">Clear</string>
+    <string name="customer_name">Name</string>
+    <string name="customer_phone">Phone</string>
+    <string name="customer_email">Email (optional)</string>
+    <string name="customer_address">Address (optional)</string>
+    <string name="place_order">Place Order</string>
+    <string name="remove">Remove</string>
+    <string name="empty_cart">Cart is empty</string>
+    <string name="order_placed">Order placed</string>
+    <string name="insufficient_space">Not enough space here</string>
+    <string name="model_placed">Model placed</string>
 </resources>

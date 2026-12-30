@@ -4,35 +4,60 @@
     android:layout_height="match_parent">
 
     <com.example.armodelplacement.ArSurfaceView
-        android:id="@+id/surface_view"
+        android:id="@+id/ar_surface"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
     <TextView
-        android:id="@+id/status_text"
+        android:id="@+id/hint_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="32dp"
-        android:background="#99000000"
+        android:layout_marginTop="24dp"
+        android:background="#AA000000"
         android:padding="12dp"
-        android:text="@string/scanning"
-        android:textColor="@android:color/white"
+        android:text="@string/hint_scan_plane"
+        android:textColor="#FFFFFF"
         android:textSize="14sp" />
 
-    <Button
-        android:id="@+id/select_model_button"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|start"
-        android:layout_margin="16dp"
-        android:text="@string/select_model" />
+        android:layout_gravity="bottom"
+        android:orientation="horizontal"
+        android:padding="12dp"
+        android:background="#CC000000">
 
-    <Button
-        android:id="@+id/clear_button"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="16dp"
-        android:text="@string/clear" />
+        <Button
+            android:id="@+id/btn_catalog"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:text="@string/catalog" />
+
+        <Button
+            android:id="@+id/btn_cart"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:text="@string/cart" />
+
+        <Button
+            android:id="@+id/btn_add_cart"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:text="@string/add_to_cart" />
+
+        <Button
+            android:id="@+id/btn_done"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/done"
+            android:visibility="gone" />
+    </LinearLayout>
 </FrameLayout>
