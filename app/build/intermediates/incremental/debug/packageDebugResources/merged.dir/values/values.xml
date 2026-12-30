@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_to_cart">Add to Cart</string>
+    <string name="api_base_url" translatable="false">http://10.0.2.2:3000</string>
+    <string name="app_name">AR Model Placement</string>
+    <string name="cancel">Cancel</string>
+    <string name="cart">Cart</string>
+    <string name="catalog">Catalog</string>
+    <string name="checkout">Checkout</string>
+    <string name="choose_model_file">Choose model file</string>
+    <string name="choose_thumbnail">Choose thumbnail (optional)</string>
+    <string name="clear_cart">Clear</string>
+    <string name="customer_address">Address (optional)</string>
+    <string name="customer_email">Email (optional)</string>
+    <string name="customer_name">Name</string>
+    <string name="customer_phone">Phone</string>
+    <string name="description_hint">Description</string>
+    <string name="done">Done</string>
+    <string name="empty_cart">Cart is empty</string>
+    <string name="hint_placing">Drag to rotate · Tap screen for another placement</string>
+    <string name="hint_scan_plane">Scan a floor plane, then tap to place the model</string>
+    <string name="insufficient_space">Not enough space here</string>
+    <string name="model_placed">Model placed</string>
+    <string name="name_hint">Name</string>
+    <string name="order_placed">Order placed</string>
+    <string name="place_order">Place Order</string>
+    <string name="price_hint">Price (USD)</string>
+    <string name="remove">Remove</string>
+    <string name="search_hint">Search models…</string>
+    <string name="size_hint">Physical size (mm)</string>
+    <string name="upload">Upload</string>
+    <string name="upload_model">Upload Model</string>
+    <style name="Theme.ARApp" parent="Theme.AppCompat.Light.NoActionBar"/>
+</resources>

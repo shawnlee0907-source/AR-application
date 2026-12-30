@@ -1,0 +1,46 @@
+[
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/layout_item_cart.xml.flat",
+        "source": "com.example.armodelplacement.app-main-34:/layout/item_cart.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/layout_dialog_checkout.xml.flat",
+        "source": "com.example.armodelplacement.app-main-34:/layout/dialog_checkout.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/layout_activity_cart.xml.flat",
+        "source": "com.example.armodelplacement.app-main-34:/layout/activity_cart.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/layout_item_model.xml.flat",
+        "source": "com.example.armodelplacement.app-main-34:/layout/item_model.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/raw_model_vertex.glsl.flat",
+        "source": "com.example.armodelplacement.app-main-34:/raw/model_vertex.glsl"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/layout_activity_model_catalog.xml.flat",
+        "source": "com.example.armodelplacement.app-main-34:/layout/activity_model_catalog.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/layout_dialog_upload_model.xml.flat",
+        "source": "com.example.armodelplacement.app-main-34:/layout/dialog_upload_model.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/layout_activity_main.xml.flat",
+        "source": "com.example.armodelplacement.app-main-34:/layout/activity_main.xml"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/raw_background_fragment.glsl.flat",
+        "source": "com.example.armodelplacement.app-main-34:/raw/background_fragment.glsl"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/raw_background_vertex.glsl.flat",
+        "source": "com.example.armodelplacement.app-main-34:/raw/background_vertex.glsl"
+    },
+    {
+        "merged": "com.example.armodelplacement.app-debug-32:/raw_model_fragment.glsl.flat",
+        "source": "com.example.armodelplacement.app-main-34:/raw/model_fragment.glsl"
+    }
+]
