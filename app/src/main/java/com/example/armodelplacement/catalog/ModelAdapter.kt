@@ -49,8 +49,9 @@ class ModelAdapter(
     override fun getItemCount() = items.size
 
     fun setItems(newItems: List<ArModel>) {
+        val copy = newItems.toList()
         items.clear()
-        items.addAll(newItems)
+        items.addAll(copy)
         notifyDataSetChanged()
     }
 }

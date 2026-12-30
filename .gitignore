@@ -15,9 +15,12 @@ captures/
 .cxx/
 
 # Server
-server/node_modules/
 server/.env
 npm-debug.log*
+
+# Node / CMS
+node_modules/
+cms/dist/
 
 # OS / misc
 .DS_Store
